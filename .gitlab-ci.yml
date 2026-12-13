@@ -220,10 +220,10 @@ stylelint:
       when: on_success
     # Its files did not change: keep the job LISTED as a manual (play button)
     # so it never auto-runs on unrelated changes but stays visible and can be
-    # started on demand. allow_failure stays false so that when it IS run it
-    # must pass.
+    # started on demand. allow_failure: true so an un-played job does not
+    # hold the pipeline at "manual"; the rules above still gate it.
     - when: manual
-      allow_failure: false
+      allow_failure: true
   image: node:24
   before_script:
     - npm install -g cspell@10.2.2
@@ -246,10 +246,10 @@ stylelint:
       when: on_success
     # Its files did not change: keep the job LISTED as a manual (play button)
     # so it never auto-runs on unrelated changes but stays visible and can be
-    # started on demand. allow_failure stays false so that when it IS run it
-    # must pass.
+    # started on demand. allow_failure: true so an un-played job does not
+    # hold the pipeline at "manual"; the rules above still gate it.
     - when: manual
-      allow_failure: false
+      allow_failure: true
   image: python:3.12-slim
   needs: []
   before_script:
@@ -301,10 +301,10 @@ stylelint:
       when: on_success
     # Its files did not change: keep the job LISTED as a manual (play button)
     # so it never auto-runs on unrelated changes but stays visible and can be
-    # started on demand. allow_failure stays false so that when it IS run it
-    # must pass.
+    # started on demand. allow_failure: true so an un-played job does not
+    # hold the pipeline at "manual"; the rules above still gate it.
     - when: manual
-      allow_failure: false
+      allow_failure: true
   image: node:24
   # --mode=skip-build skips the package.json postinstall (drupal-libraries-sync,
   # which needs a composer build); linting only needs the JS dev dependencies.
@@ -332,10 +332,10 @@ stylelint:
       when: on_success
     # Its files did not change: keep the job LISTED as a manual (play button)
     # so it never auto-runs on unrelated changes but stays visible and can be
-    # started on demand. allow_failure stays false so that when it IS run it
-    # must pass.
+    # started on demand. allow_failure: true so an un-played job does not
+    # hold the pipeline at "manual"; the rules above still gate it.
     - when: manual
-      allow_failure: false
+      allow_failure: true
   image: node:24
   before_script:
     - corepack enable
@@ -372,10 +372,10 @@ stylelint:
       when: on_success
     # Its files did not change: keep the job LISTED as a manual (play button)
     # so it never auto-runs on unrelated changes but stays visible and can be
-    # started on demand. allow_failure stays false so that when it IS run it
-    # must pass.
+    # started on demand. allow_failure: true so an un-played job does not
+    # hold the pipeline at "manual"; the rules above still gate it.
     - when: manual
-      allow_failure: false
+      allow_failure: true
   image: php:8.5-cli
   needs: []
   before_script:
@@ -419,10 +419,10 @@ stylelint:
       when: on_success
     # Its files did not change: keep the job LISTED as a manual (play button)
     # so it never auto-runs on unrelated changes but stays visible and can be
-    # started on demand. allow_failure stays false so that when it IS run it
-    # must pass.
+    # started on demand. allow_failure: true so an un-played job does not
+    # hold the pipeline at "manual"; the rules above still gate it.
     - when: manual
-      allow_failure: false
+      allow_failure: true
   image: php:8.5-cli
   needs: []
   before_script:
@@ -541,10 +541,10 @@ stylelint:
       when: on_success
     # Its files did not change: keep the job LISTED as a manual (play button)
     # so it never auto-runs on unrelated changes but stays visible and can be
-    # started on demand. allow_failure stays false so that when it IS run it
-    # must pass.
+    # started on demand. allow_failure: true so an un-played job does not
+    # hold the pipeline at "manual"; the rules above still gate it.
     - when: manual
-      allow_failure: false
+      allow_failure: true
   stage: pre-test
   needs: [composer]
   timeout: 2h
@@ -648,10 +648,10 @@ stylelint:
       when: on_success
     # Its files did not change: keep the job LISTED as a manual (play button)
     # so it never auto-runs on unrelated changes but stays visible and can be
-    # started on demand. allow_failure stays false so that when it IS run it
-    # must pass.
+    # started on demand. allow_failure: true so an un-played job does not
+    # hold the pipeline at "manual"; the rules above still gate it.
     - when: manual
-      allow_failure: false
+      allow_failure: true
   stage: test
   needs: [composer, "📦 Install Varbase"]
   timeout: 2h
