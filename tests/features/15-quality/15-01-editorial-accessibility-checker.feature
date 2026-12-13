@@ -9,14 +9,14 @@ Feature: Accessibility - Editorial Accessibility Checker permissions
     Given I am an anonymous user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should not see "Editoria11y Settings"
+     Then I should not see "Editoria11y core settings"
 
   @check @local @development @staging @production
   Scenario: Check that authenticated users can not access the Editoria11y settings
     Given I am a logged in user with the "Normal user" user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should not see "Editoria11y Settings"
+     Then I should not see "Editoria11y core settings"
 
   @check @local @development @staging @production
   Scenario: Check that Content editor users can not access the Content Accessibility reports
@@ -44,11 +44,11 @@ Feature: Accessibility - Editorial Accessibility Checker permissions
     Given I am a logged in user with the "Site admin" user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should not see "Editoria11y Settings"
+     Then I should not see "Editoria11y core settings"
 
   @check @local @development @staging @production
   Scenario: Check that the webmaster can access the Editoria11y settings
     Given I am a logged in user with the "webmaster" user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should see "Editoria11y Settings"
+     Then I should see "Editoria11y core settings"

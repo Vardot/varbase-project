@@ -271,11 +271,13 @@ CI runs on GitLab CI.
 ### AI provider
 
 The install job applies Varbase AI Base, whose Drupal CMS AI sets up an amazee.ai trial as the default AI
-provider. `tests/scripts/ai-provider.sh` then checks it took. When amazee.ai cannot be reached or refuses the
-trial key, it tries twice more, then enables the AI module's Echo test provider (`echoai`, `gpt-test`) for the
+provider. `tests/scripts/ai-provider.sh` then checks it took and answers a chat request. When amazee.ai cannot
+be reached, refuses the trial key or does not answer (a trial with no budget left), it tries twice more, then enables the AI module's Echo test provider (`echoai`, `gpt-test`) for the
 operations amazee.ai would have, clears the amazee.ai key so no admin page waits on amazee.ai, and prints
-"amazee.ai unavailable: running with the Echo test provider". Varbase AI Safety stays unapplied on Echo, as it
-does today when amazee.ai is down: Echo's reply is not a verdict, so its image check would refuse every upload.
+"amazee.ai unavailable: running with the Echo test provider". Varbase AI Safety stays unapplied on Echo, and
+its image check is removed if it applied before: Echo's reply is not a verdict, so the check would refuse every
+upload. On Echo the install job lets the AI recipes stop; on amazee.ai it applies any that stopped again, and a
+failure there fails the job.
 No scenario in these suites asserts on what a model wrote, so none is skipped. To prove the fallback, run a
 pipeline with the variable `AMAZEE_UNREACHABLE=1`.
 

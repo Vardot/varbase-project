@@ -59,8 +59,8 @@ stages:
   - "bin/**/*"
 
 variables:
-  # Drupal 11.4.0 released 2026-07-01; pinned templates ref $CORE_STABLE is still 11.3.
-  DRUPAL_CORE: "11.4.0"
+  # Drupal 11.5.0 released 2026-12-11; pinned templates ref $CORE_STABLE is older.
+  DRUPAL_CORE: "11.5.0"
   IGNORE_PROJECT_DRUPAL_CORE_VERSION: "1"
   # This line works with PHP 8.5 (locks are generated under 8.5); pin the
   # drupalci job images accordingly (default for core 11.4 is PHP 8.3).
@@ -582,35 +582,37 @@ stylelint:
         $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/tests/recipes/$r || exit 1
       done
     # = Top-level base + AI recipes (sub-recipes apply transitively) =
-    # Drupal 11.4 recipes are applied with core's `dr recipe` runner: Drush 13.x
+    # Recipes are applied with core's `dr recipe` runner: Drush 13.x
     # has NO `recipe` command (it errors "Command 'recipe' is not defined"), so
     # the previous `drush recipe` calls silently no-oped under `|| true` and the
     # i18n / API / AI admin was never configured. `bin/dr` is the Composer-bin
     # wrapper that sets the autoloader for the split web/ docroot. A cache
     # rebuild BEFORE each apply is required so a recipe sees the modules/hooks
     # the previous one enabled (else "Class ... does not exist" fatals).
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild || true
-    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_dev_base || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild || true
-    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_i18n_base || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild || true
-    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_api_base || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild || true
-    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_auth_base || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable social_auth_facebook social_auth_linkedin -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild || true
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_dev_base
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_i18n_base
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_api_base
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_auth_base
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable social_auth_facebook social_auth_linkedin -y
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
     - if [ -n "$AMAZEE_UNREACHABLE" ]; then echo "127.0.0.1 api.amazee.ai" >> /etc/hosts; fi
-    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_ai_base || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild || true
-    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_ai_context || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild || true
-    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_ai_safety || true
+    # The AI recipes stop when amazee.ai is unavailable: noted here, settled after ai-provider.sh.
+    - AI_RECIPES_STOPPED=""
+    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_ai_base || AI_RECIPES_STOPPED="$AI_RECIPES_STOPPED varbase_ai_base"
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_ai_context || AI_RECIPES_STOPPED="$AI_RECIPES_STOPPED varbase_ai_context"
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_ai_safety || AI_RECIPES_STOPPED="$AI_RECIPES_STOPPED varbase_ai_safety"
     # The AI safety/taxonomy sub-recipes abort on config actions that need a live
     # AI provider (API key / default chat model), which is unavailable in CI, so
     # their observability/logging/automators modules never get enabled. Enable
     # them explicitly so their admin pages exist (config actions are optional).
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable ai_logging ai_observability ai_automators -y || true
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable ai_logging ai_observability ai_automators -y
     # The AI recipes Varbase ships but does not apply by default, so their
     # scenarios in 14-ai run. None of them needs a provider key to apply.
     # AI Search Base and AI Answers stay out: they need a vector database.
@@ -625,6 +627,14 @@ stylelint:
     - export DRUPAL_CMS_AI="$CI_PROJECT_DIR/recipes/drupal_cms_ai" SETTINGS_PHP="$CI_PROJECT_DIR/$_WEB_ROOT/sites/default/settings.php"
     - export AI_RECIPES="$CI_PROJECT_DIR/recipes/varbase_ai_base $CI_PROJECT_DIR/recipes/varbase_ai_context $CI_PROJECT_DIR/recipes/varbase_ai_safety"
     - . "$CI_PROJECT_DIR/tests/scripts/ai-provider.sh"
+    # On amazee.ai every AI recipe must apply; on Echo they stop by design.
+    - |
+      if [ "$AI_PROVIDER" != "echoai" ]; then
+        for r in $AI_RECIPES_STOPPED; do
+          $DRUSH cache:rebuild
+          $DR recipe $CI_PROJECT_DIR/recipes/$r || exit 1
+        done
+      fi
     # The AI editor-assistant recipe adds the ai_ckeditor "AI Assistant" button
     # to the full_html toolbar. Rendering that plugin's settings subform on the
     # text-format edit page performs a live AI-provider lookup, which hangs on

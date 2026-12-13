@@ -20,8 +20,13 @@ ai_default() {
   $DRUSH php:eval "echo \Drupal::config('ai.settings')->get('default_providers.$1.provider_id');"
 }
 
+# A chat call, so a trial with no budget left counts as unavailable.
+ai_answers() {
+  $DRUSH php:eval '$m = \Drupal::service("ai.provider"); $d = $m->getDefaultProviderForOperationType("chat"); $m->createInstance($d["provider_id"])->chat(new \Drupal\ai\OperationType\Chat\ChatInput([new \Drupal\ai\OperationType\Chat\ChatMessage("user", "Reply with OK.")]), $d["model_id"], ["ci_probe"]);' > /dev/null 2>&1
+}
+
 ai_ready() {
-  [ -n "$(ai_default chat)" ] && [ -n "$(ai_default embeddings)" ]
+  [ -n "$(ai_default chat)" ] && [ -n "$(ai_default embeddings)" ] && ai_answers
 }
 
 # The trial signup can fail for a moment on amazee.ai's side: two more tries,
@@ -46,6 +51,8 @@ if ! ai_ready; then
   echo "\$settings['extension_discovery_scan_tests'] = TRUE;" >> "$SETTINGS_PHP"
   $DRUSH cache:rebuild
   $DRUSH pm:enable ai_test -y
+  # Varbase AI Safety may have applied before amazee.ai stopped answering: drop its image check.
+  $DRUSH php:eval '$s = \Drupal::entityTypeManager()->getStorage("field_validation_rule_set")->load("media_image"); if ($s) { $s->delete(); }'
   # The operations amazee.ai sets up. Not moderation: Echo flags everything.
   # With no key, amazee.ai is not usable, so no page asks it for models.
   $DRUSH php:eval '$c = \Drupal::configFactory()->getEditable("ai.settings"); foreach (["chat", "chat_with_tools", "chat_with_structured_response", "chat_with_complex_json", "chat_with_image_vision", "translate_text", "embeddings", "text_to_image"] as $op) { $c->set("default_providers.$op", ["provider_id" => "echoai", "model_id" => "gpt-test"]); } $c->save(); $a = \Drupal::configFactory()->getEditable("ai_provider_amazeeio.settings"); if (!$a->isNew()) { $a->set("api_key", "")->save(); }'
