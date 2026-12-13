@@ -68,6 +68,9 @@ stages:
 variables:
   # The varbase_project web-root is docroot/ (not the DrupalCI default web/).
   _WEB_ROOT: "docroot"
+  # Pin Drupal core for the whole 9.2.x line (Drupal ~11.5).
+  DRUPAL_CORE: "11.5.0"
+  IGNORE_PROJECT_DRUPAL_CORE_VERSION: "1"
   # PHP 8.5 for the drupalci job images (the default for core 11.4 is PHP 8.3).
   _TARGET_PHP: "8.5"
   COMPOSER_FLAGS: "--no-strict-lock"

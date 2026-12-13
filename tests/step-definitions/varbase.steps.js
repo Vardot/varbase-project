@@ -112,12 +112,25 @@ When(/^(?:I |we )*fill in "([^"]*)?" for "([^"]*)?"$/, async function (value, fi
  * "Add media" buttons (e.g. the text_and_image bundle has both field_image and
  * a bp_image field), so neither the old fixed id nor the "Add media" label is
  * unique. Match the visible open button whose id contains "<field>-open-button".
+ * When the field sits in an unselected tab (field_group horizontal tabs), the
+ * step opens that tab first.
  *
  * Example #1: And I open the "field_image" media library
  * Example #2: And I open the "field_media_single" media library
  */
 When(/^(?:I |we )*open the "([^"]*)" media library$/, async function (field) {
   const frag = field.replace(/_/g, '-');
+  // A button in an unselected horizontal or vertical tab is hidden: open its tab first.
+  await this.page.evaluate((f) => {
+    const b = document.querySelector(`input[id*="${f}-open-button"], button[id*="${f}-open-button"]`);
+    for (let el = b && b.offsetParent === null ? b.parentElement : null; el; el = el.parentElement) {
+      const tab = el.id && document.querySelector(`a[href="#${CSS.escape(el.id)}"]`);
+      if (tab) {
+        tab.click();
+        break;
+      }
+    }
+  }, frag);
   const btn = this.page
     .locator(`input[id*="${frag}-open-button"]:visible, button[id*="${frag}-open-button"]:visible`)
     .first();
