@@ -10,7 +10,7 @@
 # users, prepares the site for deterministic testing, and drives the whole site
 # through the browser with varbase-e2e (Playwright + Cucumber-js).
 #
-# Varbase 10.1.x targets Drupal ~11.3/11.4; DRUPAL_CORE is pinned to 11.4.0 with
+# Varbase 10.1.x targets Drupal ~11.5; DRUPAL_CORE is pinned to 11.5.0 with
 # IGNORE_PROJECT_DRUPAL_CORE_VERSION so the drupalci variables match the rest of
 # the 10.1.x line.
 #
@@ -76,8 +76,8 @@ variables:
   # relax ran on an empty web/ dir and drush (via drupal-finder) installed the
   # un-relaxed docroot modules, failing with "module ... is incompatible".
   _WEB_ROOT: "docroot"
-  # Pin Drupal core for the whole 10.1.x line (Drupal ~11.3/11.4).
-  DRUPAL_CORE: "11.4.0"
+  # Pin Drupal core for the whole 10.1.x line (Drupal ~11.5).
+  DRUPAL_CORE: "11.5.0"
   IGNORE_PROJECT_DRUPAL_CORE_VERSION: "1"
   # This line works with PHP 8.5 (locks are generated under 8.5); pin the
   # drupalci job images accordingly (default for core 11.4 is PHP 8.3).

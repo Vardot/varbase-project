@@ -14,7 +14,7 @@ Read the project history and context first:
 
 ## The Varbase Project Template 10.1.x line
 
-- Drupal **~11.4** only. Bootstrap 5 front-end via **Vartheme BS5** (through the Varbase profile).
+- Drupal **~11.5** only. Bootstrap 5 front-end via **Vartheme BS5** (through the Varbase profile).
 - Composer project template (`"type": "project"`) that requires `vardot/varbase` and
   `vardot/varbase-patches` directly in `composer.json`.
 - Cross-dependencies are pinned to stable `~` constraints at release and flipped back to `*-dev`

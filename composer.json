@@ -24,8 +24,8 @@
     },
     "require": {
         "composer/installers": "^2",
-        "drupal/core-composer-scaffold": "~11.4.0",
-        "drupal/core-project-message": "~11.4.0",
+        "drupal/core-composer-scaffold": "~11.5.0",
+        "drupal/core-project-message": "~11.5.0",
         "cweagans/composer-patches": "^2",
         "webflo/drupal-finder": "^1.0",
         "vardot/varbase": "10.1.x-dev",

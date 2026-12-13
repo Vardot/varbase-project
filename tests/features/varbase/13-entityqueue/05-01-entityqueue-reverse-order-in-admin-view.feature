@@ -22,7 +22,8 @@ Feature: Content Management - Standard Entity Queue Management - Have the option
      Then I should see "Configure Test Queue"
       And I should see "Restrict this queue to a minimum of"
       And I should see "Reverse"
-     When I check the box "Reverse"
+     When I click "Queue settings"
+      And I check the box "Reverse"
       And I press "Save"
       And wait
      Then I should see "The entity queue Test Queue has been updated."
