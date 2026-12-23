@@ -66,7 +66,7 @@ Feature: Pre-check important administrator and development pages
       And wait
      Then I should see "Appearance"
       And I should see "Claro"
-      And I should see "Gin"
+      And I should see "Default Admin"
 
  @check @local @development @staging @production
   Scenario: Check active type of media types

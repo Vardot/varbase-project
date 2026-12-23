@@ -13,7 +13,7 @@ FEATURES="tests/features/13-varbase-recipes/**/*.feature" ddev yarn test:chromiu
 | Feature file | Description | Scenarios |
 | --- | --- | --- |
 | `13-00-varbase-recipes.feature` | Varbase Recipes module - the recipe engine is installed | 1 |
-| `13-01-varbase-admin-base.feature` | Varbase Recipe - Admin Base (Gin admin theme) | 1 |
+| `13-01-varbase-admin-base.feature` | Varbase Recipe - Admin Base (Default Admin theme) | 1 |
 | `13-02-varbase-users-base.feature` | Varbase Recipe - Users Base (editorial roles) | 1 |
 | `13-03-varbase-content-base.feature` | Varbase Recipe - Content Base (content types + taxonomy) | 1 |
 | `13-04-varbase-page-base.feature` | Varbase Recipe - Page Base (Utility page type) | 1 |

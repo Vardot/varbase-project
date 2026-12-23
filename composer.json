@@ -110,8 +110,6 @@
                 "drupal/flood_control",
                 "drupal/focal_point",
                 "drupal/friendlycaptcha",
-                "drupal/gin",
-                "drupal/gin_toolbar",
                 "drupal/honeypot",
                 "drupal/imageapi_optimize",
                 "drupal/jsonapi_extras",
