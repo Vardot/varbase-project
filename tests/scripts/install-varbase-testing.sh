@@ -14,13 +14,13 @@
 ################################################################################
 set -e
 
-# Drupal 12: Drush does not run. Core's dr installs the site (SQLite, account
-# "admin", renamed below); the Drush commands map to dr and dr-eval.php.
+# Drupal 12: Drush does not run, and core's dr install is SQLite only.
+# dr-install.php calls the same install_drupal() with the MySQL service, as
+# drush site:install did; the Drush commands map to dr and dr-eval.php.
 source "$CI_PROJECT_DIR/tests/scripts/dr-commands.sh"
 
 # = Install Varbase (classic profile install; NOT recipe-based) =
-php $CI_PROJECT_DIR/bin/dr install varbase --password=dD.123123ddd --site-name="Varbase Test"
-dr_eval '$u = \Drupal\user\Entity\User::load(1); $u->setUsername("webmaster")->setEmail("webmaster@vardot.com")->save();'
+php $CI_PROJECT_DIR/tests/scripts/dr-install.php varbase --db-url=$SIMPLETEST_DB --account-name=webmaster --account-pass=dD.123123ddd --account-mail=webmaster@vardot.com --site-name="Varbase Test" --langcode=en
 # = Prepare the site for deterministic testing (before the browser init) =
 drc pm:uninstall antibot -y || true
 # Drupal core's autosave_form (stable in 11.4) pops a blocking "A version of

@@ -441,10 +441,8 @@ stylelint:
     - export SIMPLETEST_DB=mysql://$MYSQL_USER:$MYSQL_PASSWORD@database/$MYSQL_DATABASE
   # Rebuild caches and dump the DB for the next pre-test job in the chain.
   dump_db: &dump_db
-    # Drupal 12: no Drush. The site is on SQLite (core's dr install), so the
-    # database travels with sites/default/files; there is nothing to dump.
     - php $CI_PROJECT_DIR/bin/dr cache:rebuild
-    - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
+    - MYSQL_PWD=$MYSQL_PASSWORD mysqldump --no-tablespaces --single-transaction -h database -u $MYSQL_USER $MYSQL_DATABASE | gzip > $CI_PROJECT_DIR/varbase-db.sql.gz
   node_playwright: &node_playwright
     - curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
     - apt-get install -y nodejs
@@ -535,6 +533,7 @@ stylelint:
     when: on_success
     expire_in: 1 day
     paths:
+      - varbase-db.sql.gz
       - $_WEB_ROOT/sites/default/settings.php
       - $_WEB_ROOT/sites/default/files
     # Keep any screenshots/videos from the init feature run for debugging.
@@ -716,6 +715,7 @@ stylelint:
     - !reference [.fragments, prepare_runtime_only]
     - !reference [.fragments, web_db]
     # = Restore the installed+seeded site =
+    - gunzip -c $CI_PROJECT_DIR/varbase-db.sql.gz | MYSQL_PWD=$MYSQL_PASSWORD mysql -h database -u $MYSQL_USER $MYSQL_DATABASE
     - php $CI_PROJECT_DIR/bin/dr cache:rebuild
     - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
   script:
