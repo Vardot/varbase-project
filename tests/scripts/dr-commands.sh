@@ -29,7 +29,7 @@ drc() {
       dr_eval "$1"
       ;;
     pm:install|pm:enable)
-      DRC_A="${args[*]}" dr_eval '\Drupal::service("module_installer")->install(explode(" ", getenv("DRC_A")));'
+      DRC_A="${args[*]}" dr_eval '$m = explode(" ", getenv("DRC_A")); \Drupal::service("module_installer")->install($m); $off = array_filter($m, fn($n) => !\Drupal::moduleHandler()->moduleExists($n)); if ($off) { fwrite(STDERR, "Not enabled: " . implode(", ", $off) . "\n"); exit(1); }'
       ;;
     pm:uninstall)
       DRC_A="${args[*]}" dr_eval '$m = array_filter(explode(" ", getenv("DRC_A")), fn($n) => \Drupal::moduleHandler()->moduleExists($n)); if (!$m) { fwrite(STDERR, "Not installed: " . getenv("DRC_A") . "\n"); exit(1); } \Drupal::service("module_installer")->uninstall($m);'

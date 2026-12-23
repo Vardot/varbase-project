@@ -503,10 +503,8 @@ stylelint:
     - export SIMPLETEST_DB=mysql://$MYSQL_USER:$MYSQL_PASSWORD@database/$MYSQL_DATABASE
   # Rebuild caches and dump the DB for the next pre-test job in the chain.
   dump_db: &dump_db
-    # Drupal 12: no Drush. The site is on SQLite, so the database travels with
-    # sites/default/files; there is nothing to dump.
     - php $CI_PROJECT_DIR/bin/dr cache:rebuild
-    - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
+    - MYSQL_PWD=$MYSQL_PASSWORD mysqldump --no-tablespaces --single-transaction -h database -u $MYSQL_USER $MYSQL_DATABASE | gzip > $CI_PROJECT_DIR/varbase-db.sql.gz
   node_playwright: &node_playwright
     - curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
     - apt-get install -y nodejs
@@ -573,6 +571,7 @@ stylelint:
     when: on_success
     expire_in: 1 day
     paths:
+      - varbase-db.sql.gz
       - docroot/sites/default/files
   before_script:
     - !reference [.fragments, prepare_code]
@@ -583,34 +582,36 @@ stylelint:
     - export SIMPLETEST_DB=mysql://$MYSQL_USER:$MYSQL_PASSWORD@database/$MYSQL_DATABASE
   script:
     # = Install Varbase =
-    # Drupal 12: Drush does not run. Core's dr install cannot pass the values of
-    # the Varbase install task forms, so dr-install.php calls the same
-    # install_drupal() (SQLite) with them. The Drush commands below map to dr
-    # and dr-eval.php through dr-commands.sh.
+    # Drupal 12: Drush does not run, and core's dr install is SQLite only and
+    # passes no installer form values. dr-install.php calls the same
+    # install_drupal() with the MySQL service and the values of the Varbase
+    # install task forms, as drush site:install did. The Drush commands below
+    # map to dr and dr-eval.php through dr-commands.sh.
     - source $CI_PROJECT_DIR/tests/scripts/dr-commands.sh
-    - DRUPAL_ADMIN_USERNAME=webmaster DRUPAL_SITE_NAME="Varbase Test" php $CI_PROJECT_DIR/tests/scripts/dr-install.php varbase varbase_multilingual_configuration.enable_multilingual=true varbase_extra_components.vmi=true varbase_extra_components.varbase_heroslider_media=true varbase_extra_components.varbase_carousels=true varbase_extra_components.varbase_search=true varbase_extra_components.varbase_blog=true varbase_extra_components.varbase_auth=true install_configure_form.enable_update_status_emails=NULL
-    - dr_eval '\Drupal\user\Entity\User::load(1)->setEmail("webmaster@vardot.com")->save();'
+    - php $CI_PROJECT_DIR/tests/scripts/dr-install.php varbase varbase_multilingual_configuration.enable_multilingual=true varbase_extra_components.vmi=true varbase_extra_components.varbase_heroslider_media=true varbase_extra_components.varbase_carousels=true varbase_extra_components.varbase_search=true varbase_extra_components.varbase_blog=true varbase_extra_components.varbase_auth=true install_configure_form.enable_update_status_emails=NULL
+        --db-url=$SIMPLETEST_DB
+        --account-name=webmaster --account-pass=dD.123123ddd --account-mail=webmaster@vardot.com
+        --site-name="Varbase Test" --langcode=en
     # = Enable the full Varbase module set (classic profile; mirrors install-varbase full) =
-    # Enable the extra module set ONE MODULE AT A TIME: a single incompatible
-    # module (e.g. varbase_content_planner) must not abort the
-    # whole batch and leave editoria11y / reroute_email / mailer_policy disabled.
-    - drc pm:enable varbase_development -y || true
-    - drc pm:enable varbase_styleguide -y || true
-    - drc pm:enable varbase_landing -y || true
+    # One module at a time, so a failure names its module. Each one must
+    # enable: a module that does not fails the job.
+    - drc pm:enable varbase_development -y
+    - drc pm:enable varbase_styleguide -y
+    - drc pm:enable varbase_landing -y
     - drc pm:enable varbase_api -y
-    - drc pm:enable varbase_media_instagram -y || true
-    - drc pm:enable varbase_media_twitter -y || true
-    - drc pm:enable editoria11y -y || true
-    - drc pm:enable symfony_mailer_lite -y || true
-    - drc pm:enable reroute_email -y || true
-    - drc pm:enable varbase_content_planner -y || true
-    - drc php:script $CI_PROJECT_DIR/tests/scripts/seed_content_planner_activity.php || true
-    - drc pm:enable social_auth_google social_auth_facebook -y || true
+    - drc pm:enable varbase_media_instagram -y
+    - drc pm:enable varbase_media_twitter -y
+    - drc pm:enable editoria11y -y
+    - drc pm:enable symfony_mailer_lite -y
+    - drc pm:enable reroute_email -y
+    - drc pm:enable varbase_content_planner -y
+    - drc php:script $CI_PROJECT_DIR/tests/scripts/seed_content_planner_activity.php
+    - drc pm:enable social_auth_google social_auth_facebook -y
     # = Prepare Varbase site for deterministic testing =
     - drc pm:uninstall antibot honeypot -y || true
-    - drc config:set reroute_email.settings enable true -y || true
-    - drc config:set reroute_email.settings address 'dev-catchall@vardot.com' -y || true
-    - drc config:set reroute_email.settings allowed '*@vardot.com' -y || true
+    - drc config:set reroute_email.settings enable true -y
+    - drc config:set reroute_email.settings address 'dev-catchall@vardot.com' -y
+    - drc config:set reroute_email.settings allowed '*@vardot.com' -y
     - drc config:set system.performance css.preprocess 0 -y
     - drc config:set system.performance js.preprocess 0 -y
     - drc config:set system.logging error_level all -y
@@ -638,7 +639,7 @@ stylelint:
     - drc user:role:add administrator 'Super admin' || true
     # --- Provisioning the ported 9.1.x scenarios rely on (languages, locale) ---
     - drc locale-import ar --autocreate-language $CI_PROJECT_DIR/$_WEB_ROOT/profiles/contrib/varbase/translations/ar.po || drc locale-import ar --autocreate-language $CI_PROJECT_DIR/$_WEB_ROOT/profiles/varbase/translations/ar.po || true
-    - drc pm:enable locale -y || true
+    - drc pm:enable locale -y
     - drc cr || true
     # Build node_modules + Playwright Chromium HERE so the pull-only test jobs
     # get them from the cache (they run runtime-only, with no yarn/playwright
@@ -716,6 +717,8 @@ stylelint:
     - !reference [.fragments, prepare_runtime_only]
     - !reference [.fragments, web_db]
     # = Restore the installed+seeded site =
+    - MYSQL_PWD=$MYSQL_PASSWORD mysql -h database -u $MYSQL_USER -e "CREATE DATABASE IF NOT EXISTS \`$MYSQL_DATABASE\`"
+    - gunzip -c $CI_PROJECT_DIR/varbase-db.sql.gz | MYSQL_PWD=$MYSQL_PASSWORD mysql -h database -u $MYSQL_USER $MYSQL_DATABASE
     - php $CI_PROJECT_DIR/bin/dr cache:rebuild
     - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
   script:
