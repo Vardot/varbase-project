@@ -68,10 +68,10 @@ stages:
 variables:
   # The varbase_project web-root is docroot/ (not the DrupalCI default web/).
   _WEB_ROOT: "docroot"
-  # Pin Drupal core for the whole 9.2.x line (Drupal ~11.5).
-  DRUPAL_CORE: "11.5.0"
+  # Pin Drupal core for the whole 9.3.x line (Drupal ~12.0).
+  DRUPAL_CORE: "12.0.1"
   IGNORE_PROJECT_DRUPAL_CORE_VERSION: "1"
-  # PHP 8.5 for the drupalci job images (the default for core 11.4 is PHP 8.3).
+  # PHP 8.5 for the drupalci job images (Drupal 12 needs PHP 8.5).
   _TARGET_PHP: "8.5"
   COMPOSER_FLAGS: "--no-strict-lock"
   COMPOSER_MEMORY_LIMIT: "-1"
@@ -140,6 +140,9 @@ composer:
     # Cached Composer VCS clones are owned by a different uid across runs;
     # trust them so git does not reject with "detected dubious ownership".
     - git config --global --add safe.directory '*'
+    # Drupal 12: load the Drupal Lenient plugin before the resolve; a project plugin loads too late.
+    - composer global config --no-interaction allow-plugins.mglaman/composer-drupal-lenient true
+    - composer global require --no-interaction --no-progress --prefer-source mglaman/composer-drupal-lenient:^2.0
   script:
     - composer validate --no-check-all --no-check-publish
     # --prefer-dist pulls dist archives instead of cloning full .git histories.
@@ -469,6 +472,15 @@ stylelint:
     # next install steps can write there.
     - chmod -R u+w $CI_PROJECT_DIR/$_WEB_ROOT/sites 2>/dev/null || true
     - composer install --no-interaction --no-progress --optimize-autoloader --prefer-dist
+    # Drupal 12 (temporary): contrib that Composer lets in through the Drupal
+    # Lenient allowed-list of composer.json has no Drupal 12 in its info files
+    # yet, so Drupal would refuse to enable it. Relax only those, in CI.
+    - |
+      find "$CI_PROJECT_DIR/$_WEB_ROOT/modules/contrib" "$CI_PROJECT_DIR/$_WEB_ROOT/themes/contrib" -name '*.info.yml' 2>/dev/null | while read -r f; do
+        if grep -q '^core_version_requirement:' "$f" && ! grep -Eq '^core_version_requirement:.*(\^12|>=)' "$f"; then
+          sed -i -E "s/^core_version_requirement:.*/core_version_requirement: '>=11'/" "$f"
+        fi
+      done
   web_db: &web_db
     - mkdir -pv $CI_PROJECT_DIR/$_WEB_ROOT/sites/default/files
     - mkdir -pv $CI_PROJECT_DIR/$_WEB_ROOT/sites/simpletest
@@ -491,8 +503,10 @@ stylelint:
     - export SIMPLETEST_DB=mysql://$MYSQL_USER:$MYSQL_PASSWORD@database/$MYSQL_DATABASE
   # Rebuild caches and dump the DB for the next pre-test job in the chain.
   dump_db: &dump_db
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT sql:dump --gzip --result-file=$CI_PROJECT_DIR/varbase-db.sql
+    # Drupal 12: no Drush. The site is on SQLite, so the database travels with
+    # sites/default/files; there is nothing to dump.
+    - php $CI_PROJECT_DIR/bin/dr cache:rebuild
+    - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
   node_playwright: &node_playwright
     - curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
     - apt-get install -y nodejs
@@ -559,7 +573,6 @@ stylelint:
     when: on_success
     expire_in: 1 day
     paths:
-      - varbase-db.sql.gz
       - docroot/sites/default/files
   before_script:
     - !reference [.fragments, prepare_code]
@@ -570,62 +583,63 @@ stylelint:
     - export SIMPLETEST_DB=mysql://$MYSQL_USER:$MYSQL_PASSWORD@database/$MYSQL_DATABASE
   script:
     # = Install Varbase =
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT site:install varbase varbase_multilingual_configuration.enable_multilingual=true varbase_extra_components.vmi=true varbase_extra_components.varbase_heroslider_media=true varbase_extra_components.varbase_carousels=true varbase_extra_components.varbase_search=true varbase_extra_components.varbase_blog=true varbase_extra_components.varbase_auth=true install_configure_form.enable_update_status_emails=NULL
-        --db-url=$SIMPLETEST_DB
-        --account-name=webmaster --account-pass=dD.123123ddd --account-mail=webmaster@vardot.com
-        --site-name="Varbase Test" --locale=en -y
+    # Drupal 12: Drush does not run. Core's dr install cannot pass the values of
+    # the Varbase install task forms, so dr-install.php calls the same
+    # install_drupal() (SQLite) with them. The Drush commands below map to dr
+    # and dr-eval.php through dr-commands.sh.
+    - source $CI_PROJECT_DIR/tests/scripts/dr-commands.sh
+    - DRUPAL_ADMIN_USERNAME=webmaster DRUPAL_SITE_NAME="Varbase Test" php $CI_PROJECT_DIR/tests/scripts/dr-install.php varbase varbase_multilingual_configuration.enable_multilingual=true varbase_extra_components.vmi=true varbase_extra_components.varbase_heroslider_media=true varbase_extra_components.varbase_carousels=true varbase_extra_components.varbase_search=true varbase_extra_components.varbase_blog=true varbase_extra_components.varbase_auth=true install_configure_form.enable_update_status_emails=NULL
+    - dr_eval '\Drupal\user\Entity\User::load(1)->setEmail("webmaster@vardot.com")->save();'
     # = Enable the full Varbase module set (classic profile; mirrors install-varbase full) =
     # Enable the extra module set ONE MODULE AT A TIME: a single incompatible
-    # module (e.g. varbase_content_planner on Drupal 11.4) must not abort the
+    # module (e.g. varbase_content_planner) must not abort the
     # whole batch and leave editoria11y / reroute_email / mailer_policy disabled.
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable varbase_development -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable varbase_styleguide -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable varbase_landing -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable varbase_api -y
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable varbase_media_instagram -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable varbase_media_twitter -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable editoria11y -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable symfony_mailer -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable mailer_policy -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable reroute_email -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable varbase_content_planner -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT php:script $CI_PROJECT_DIR/tests/scripts/seed_content_planner_activity.php || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable social_auth_google social_auth_facebook -y || true
+    - drc pm:enable varbase_development -y || true
+    - drc pm:enable varbase_styleguide -y || true
+    - drc pm:enable varbase_landing -y || true
+    - drc pm:enable varbase_api -y
+    - drc pm:enable varbase_media_instagram -y || true
+    - drc pm:enable varbase_media_twitter -y || true
+    - drc pm:enable editoria11y -y || true
+    - drc pm:enable symfony_mailer_lite -y || true
+    - drc pm:enable reroute_email -y || true
+    - drc pm:enable varbase_content_planner -y || true
+    - drc php:script $CI_PROJECT_DIR/tests/scripts/seed_content_planner_activity.php || true
+    - drc pm:enable social_auth_google social_auth_facebook -y || true
     # = Prepare Varbase site for deterministic testing =
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:uninstall antibot honeypot -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set reroute_email.settings enable true -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set reroute_email.settings address 'dev-catchall@vardot.com' -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set reroute_email.settings allowed '*@vardot.com' -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set system.performance css.preprocess 0 -y
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set system.performance js.preprocess 0 -y
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set system.logging error_level all -y
+    - drc pm:uninstall antibot honeypot -y || true
+    - drc config:set reroute_email.settings enable true -y || true
+    - drc config:set reroute_email.settings address 'dev-catchall@vardot.com' -y || true
+    - drc config:set reroute_email.settings allowed '*@vardot.com' -y || true
+    - drc config:set system.performance css.preprocess 0 -y
+    - drc config:set system.performance js.preprocess 0 -y
+    - drc config:set system.logging error_level all -y
     # = Provision the Varbase roles + the per-role testing users (drush-only) =
     # Seeded HERE (not in the test jobs) so the dumped DB the parallel test jobs
     # restore already carries the roles, users and languages. The four Varbase
     # roles already exist on a real Varbase install; role:create is a harmless
     # no-op there (|| true).
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT role:create editor 'Editor' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT role:create content_admin 'Content Admin' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT role:create site_admin 'Site Admin' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT role:create seo_admin 'SEO Admin' || true
+    - drc role:create editor 'Editor' || true
+    - drc role:create content_admin 'Content Admin' || true
+    - drc role:create site_admin 'Site Admin' || true
+    - drc role:create seo_admin 'SEO Admin' || true
     # Create the 6 testing users (password dD.123123ddd for all).
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:create 'Normal user' --mail='test.authenticated@vardot.com' --password='dD.123123ddd' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:create 'Editor' --mail='test.editor@vardot.com' --password='dD.123123ddd' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:create 'Content admin' --mail='test.content_admin@vardot.com' --password='dD.123123ddd' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:create 'SEO admin' --mail='test.seo_admin@vardot.com' --password='dD.123123ddd' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:create 'Site admin' --mail='test.site_admin@vardot.com' --password='dD.123123ddd' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:create 'Super admin' --mail='test.super_admin@vardot.com' --password='dD.123123ddd' || true
+    - drc user:create 'Normal user' --mail='test.authenticated@vardot.com' --password='dD.123123ddd' || true
+    - drc user:create 'Editor' --mail='test.editor@vardot.com' --password='dD.123123ddd' || true
+    - drc user:create 'Content admin' --mail='test.content_admin@vardot.com' --password='dD.123123ddd' || true
+    - drc user:create 'SEO admin' --mail='test.seo_admin@vardot.com' --password='dD.123123ddd' || true
+    - drc user:create 'Site admin' --mail='test.site_admin@vardot.com' --password='dD.123123ddd' || true
+    - drc user:create 'Super admin' --mail='test.super_admin@vardot.com' --password='dD.123123ddd' || true
     # Assign the Varbase roles (Normal user stays authenticated-only).
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:role:add editor 'Editor' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:role:add content_admin 'Content admin' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:role:add seo_admin 'SEO admin' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:role:add site_admin 'Site admin' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT user:role:add administrator 'Super admin' || true
+    - drc user:role:add editor 'Editor' || true
+    - drc user:role:add content_admin 'Content admin' || true
+    - drc user:role:add seo_admin 'SEO admin' || true
+    - drc user:role:add site_admin 'Site admin' || true
+    - drc user:role:add administrator 'Super admin' || true
     # --- Provisioning the ported 9.1.x scenarios rely on (languages, locale) ---
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT locale-import ar --autocreate-language $CI_PROJECT_DIR/$_WEB_ROOT/profiles/contrib/varbase/translations/ar.po || $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT locale-import ar --autocreate-language $CI_PROJECT_DIR/$_WEB_ROOT/profiles/varbase/translations/ar.po || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable locale -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT locale:update || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cr || true
+    - drc locale-import ar --autocreate-language $CI_PROJECT_DIR/$_WEB_ROOT/profiles/contrib/varbase/translations/ar.po || drc locale-import ar --autocreate-language $CI_PROJECT_DIR/$_WEB_ROOT/profiles/varbase/translations/ar.po || true
+    - drc pm:enable locale -y || true
+    - drc cr || true
     # Build node_modules + Playwright Chromium HERE so the pull-only test jobs
     # get them from the cache (they run runtime-only, with no yarn/playwright
     # build of their own).
@@ -702,8 +716,8 @@ stylelint:
     - !reference [.fragments, prepare_runtime_only]
     - !reference [.fragments, web_db]
     # = Restore the installed+seeded site =
-    - gunzip -c $CI_PROJECT_DIR/varbase-db.sql.gz | $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT sql:cli
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - php $CI_PROJECT_DIR/bin/dr cache:rebuild
+    - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
   script:
     - VARBASE_E2E_REPORT_DISABLE=1 ./node_modules/.bin/cucumber-js --config cucumber.js --tags "not @wip"
   allow_failure: false

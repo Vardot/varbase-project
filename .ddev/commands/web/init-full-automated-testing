@@ -56,8 +56,7 @@ if [ "$BOOTSTRAP" != "Successful" ]; then
   drush pm:enable varbase_media_instagram --yes || true
   drush pm:enable varbase_media_twitter --yes || true
   drush pm:enable editoria11y --yes || true
-  drush pm:enable symfony_mailer --yes || true
-  drush pm:enable mailer_policy --yes || true
+  drush pm:enable symfony_mailer_lite --yes || true
   drush pm:enable reroute_email --yes || true
   drush pm:enable varbase_content_planner --yes || true
   drush pm:enable social_auth_google social_auth_facebook --yes || true
