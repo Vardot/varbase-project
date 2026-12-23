@@ -58,23 +58,23 @@ Feature: Accessibility - Use the automatically Editorial Accessibility Checker t
     Given I am an anonymous user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should not see "Editoria11y Settings"
+     Then I should not see "Editoria11y core settings"
       And I should see "Access denied"
-     When I go to "/admin/reports/editoria11y/issues"
+     When I go to "/admin/reports/editoria11y/alerts"
       And wait
-     Then I should not see "Issue types"
+     Then I should not see "Alert types"
       And I should see "Access denied"
      When I go to "/admin/reports/editoria11y/pages"
       And wait
-     Then I should not see "Pages with issues"
+     Then I should not see "Pages with alerts"
       And I should see "Access denied"
      When I go to "/admin/reports/editoria11y/recent"
       And wait
-     Then I should not see "Recent issues"
+     Then I should not see "Recent accessibility alerts"
       And I should see "Access denied"
      When I go to "/admin/reports/editoria11y/dismissals"
       And wait
-     Then I should not see "Dismissed Alerts"
+     Then I should not see "Dismissed accessibility alerts"
       And I should see "Access denied"
 
   @javascript @check @local @development @staging @production
@@ -82,23 +82,23 @@ Feature: Accessibility - Use the automatically Editorial Accessibility Checker t
     Given I am a logged in user with the "Normal user" user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should not see "Editoria11y Settings"
+     Then I should not see "Editoria11y core settings"
       And I should see "Access denied"
-     When I go to "/admin/reports/editoria11y/issues"
+     When I go to "/admin/reports/editoria11y/alerts"
       And wait
-     Then I should not see "Issue types"
+     Then I should not see "Alert types"
       And I should see "Access denied"
      When I go to "/admin/reports/editoria11y/pages"
       And wait
-     Then I should not see "Pages with issues"
+     Then I should not see "Pages with alerts"
       And I should see "Access denied"
      When I go to "/admin/reports/editoria11y/recent"
       And wait
-     Then I should not see "Recent issues"
+     Then I should not see "Recent accessibility alerts"
       And I should see "Access denied"
      When I go to "/admin/reports/editoria11y/dismissals"
       And wait
-     Then I should not see "Dismissed Alerts"
+     Then I should not see "Dismissed accessibility alerts"
       And I should see "Access denied"
 
   @javascript @check @local @development @staging @production
@@ -106,94 +106,94 @@ Feature: Accessibility - Use the automatically Editorial Accessibility Checker t
     Given I am a logged in user with the "Editor" user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should not see "Editoria11y Settings"
+     Then I should not see "Editoria11y core settings"
       And I should see "Access denied"
-     When I go to "/admin/reports/editoria11y/issues"
+     When I go to "/admin/reports/editoria11y/alerts"
       And wait
-     Then I should see "Issue types"
+     Then I should see "Alert types"
      When I go to "/admin/reports/editoria11y/pages"
       And wait
-     Then I should see "Pages with issues"
+     Then I should see "Pages with alerts"
      When I go to "/admin/reports/editoria11y/recent"
       And wait
-     Then I should see "Recent issues"
+     Then I should see "Recent accessibility alerts"
      When I go to "/admin/reports/editoria11y/dismissals"
       And wait
-     Then I should see "Dismissed Alerts"
+     Then I should see "Dismissed accessibility alerts"
 
   @javascript @check @local @development @staging @production
   Scenario: Check that Content Admin users can view the dashboard for accessibility checked results
     Given I am a logged in user with the "Content admin" user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should not see "Editoria11y Settings"
+     Then I should not see "Editoria11y core settings"
       And I should see "Access denied"
-     When I go to "/admin/reports/editoria11y/issues"
+     When I go to "/admin/reports/editoria11y/alerts"
       And wait
-     Then I should see "Issue types"
+     Then I should see "Alert types"
      When I go to "/admin/reports/editoria11y/pages"
       And wait
-     Then I should see "Pages with issues"
+     Then I should see "Pages with alerts"
      When I go to "/admin/reports/editoria11y/recent"
       And wait
-     Then I should see "Recent issues"
+     Then I should see "Recent accessibility alerts"
      When I go to "/admin/reports/editoria11y/dismissals"
       And wait
-     Then I should see "Dismissed Alerts"
+     Then I should see "Dismissed accessibility alerts"
 
   @javascript @check @local @development @staging @production
   Scenario: Check that SEO Admin users can view the dashboard for accessibility checked results
     Given I am a logged in user with the "SEO admin" user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should not see "Editoria11y Settings"
-     When I go to "/admin/reports/editoria11y/issues"
+     Then I should not see "Editoria11y core settings"
+     When I go to "/admin/reports/editoria11y/alerts"
       And wait
-     Then I should see "Issue types"
+     Then I should see "Alert types"
      When I go to "/admin/reports/editoria11y/pages"
       And wait
-     Then I should see "Pages with issues"
+     Then I should see "Pages with alerts"
      When I go to "/admin/reports/editoria11y/recent"
       And wait
-     Then I should see "Recent issues"
+     Then I should see "Recent accessibility alerts"
      When I go to "/admin/reports/editoria11y/dismissals"
       And wait
-     Then I should see "Dismissed Alerts"
+     Then I should see "Dismissed accessibility alerts"
 
   @javascript @check @local @development @staging @production
   Scenario: Check that Site Admin users can view the dashboard for accessibility checked results
     Given I am a logged in user with the "Site admin" user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should see "Editoria11y Settings"
-     When I go to "/admin/reports/editoria11y/issues"
+     Then I should see "Editoria11y core settings"
+     When I go to "/admin/reports/editoria11y/alerts"
       And wait
-     Then I should see "Issue types"
+     Then I should see "Alert types"
      When I go to "/admin/reports/editoria11y/pages"
       And wait
-     Then I should see "Pages with issues"
+     Then I should see "Pages with alerts"
      When I go to "/admin/reports/editoria11y/recent"
       And wait
-     Then I should see "Recent issues"
+     Then I should see "Recent accessibility alerts"
      When I go to "/admin/reports/editoria11y/dismissals"
       And wait
-     Then I should see "Dismissed Alerts"
+     Then I should see "Dismissed accessibility alerts"
 
   @javascript @check @local @development @staging @production
   Scenario: Check that user Number 1 can view the dashboard for accessibility checked results
     Given I am a logged in user with the "webmaster" user
      When I go to "/admin/config/content/editoria11y"
       And wait
-     Then I should see "Editoria11y Settings"
-     When I go to "/admin/reports/editoria11y/issues"
+     Then I should see "Editoria11y core settings"
+     When I go to "/admin/reports/editoria11y/alerts"
       And wait
-     Then I should see "Issue types"
+     Then I should see "Alert types"
      When I go to "/admin/reports/editoria11y/pages"
       And wait
-     Then I should see "Pages with issues"
+     Then I should see "Pages with alerts"
      When I go to "/admin/reports/editoria11y/recent"
       And wait
-     Then I should see "Recent issues"
+     Then I should see "Recent accessibility alerts"
      When I go to "/admin/reports/editoria11y/dismissals"
       And wait
-     Then I should see "Dismissed Alerts"
+     Then I should see "Dismissed accessibility alerts"

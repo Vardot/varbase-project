@@ -13,6 +13,17 @@
 ################################################################################
 set -e
 
+# = Drupal 12 (temporary): contrib with no Drupal 12 release =
+# Composer lets these in through the Drupal Lenient allowed-list of
+# composer.json, but their info files do not allow Drupal 12 yet, so Drupal
+# would refuse to enable them. Relax only those info files, in CI, until each
+# project releases.
+find "$CI_PROJECT_DIR/$_WEB_ROOT/modules/contrib" "$CI_PROJECT_DIR/$_WEB_ROOT/themes/contrib" -name '*.info.yml' 2>/dev/null | while read -r f; do
+  if grep -q '^core_version_requirement:' "$f" && ! grep -Eq '^core_version_requirement:.*(\^12|>=)' "$f"; then
+    sed -i -E "s/^core_version_requirement:.*/core_version_requirement: '>=11'/" "$f"
+  fi
+done
+
 # Relax the runtime core_version_requirement of the dependencies that still
 # declare ~11.3.0 (varbase family + some contrib) so Drupal 11.4 accepts
 # them at module-install time. This mirrors, on disk, the composer Drupal

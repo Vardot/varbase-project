@@ -1,4 +1,4 @@
-[![Vardot](https://circleci.com/gh/Vardot/varbase/tree/10.1.x.svg)](https://app.circleci.com/pipelines/github/Vardot/varbase/1222/workflows/c28a6034-c759-4e49-96a4-ac7c26d09296) **Varbase 10.1.7**
+[![pipeline status](https://git.drupalcode.org/project/varbase_project/badges/10.2.x/pipeline.svg)](https://git.drupalcode.org/project/varbase_project/-/pipelines?ref=10.2.x) **Varbase 10.1.7**
 
 [![Ceasefire Now](https://badge.techforpalestine.org/ceasefire-now)](https://techforpalestine.org/learn-more)
 
@@ -10,28 +10,24 @@ Project template for [Varbase distribution](http://www.drupal.org/project/varbas
 
 ## Create a Varbase project with [Composer](https://getcomposer.org/download/):
 
+> **10.2.x is the Drupal 12 line** (`10.2.x-dev`, no release yet). It supports Drupal 12 only. Drupal 11 sites update to Varbase 10.1.x first, upgrade to Drupal 12, then move to 10.2.x.
+
 # Install with Composer
 
-
-To install the most recent stable release of **Varbase `10.1.x`** run this command:
+To install the dev version of **Varbase `10.2.x`** run this command:
 ```
-composer create-project drupal/varbase_project:~10.1.0 PROJECT_DIR_NAME --no-dev --no-interaction
-```
-
-To install the dev version of **Varbase `10.1.x`** run this command:
-```
-composer create-project drupal/varbase_project:10.1.x-dev PROJECT_DIR_NAME --stability dev --no-interaction
+composer create-project drupal/varbase_project:10.2.x-dev PROJECT_DIR_NAME --stability dev --no-interaction
 ```
 
 ## [Create a new Vartheme sub theme for a project](https://github.com/Vardot/varbase/tree/10.1.x/scripts/README.md)
 
-## [Automated Functional Testing](https://github.com/Vardot/varbase/blob/10.1.x/tests/README.md)
+## [Automated Functional Testing](https://git.drupalcode.org/project/varbase_project/-/blob/10.2.x/tests/README.md)
 
 ## [Varbase 10.1.x Developer Guide](https://docs.varbase.vardot.com/v/10.1.x)
 
 ## [CHANGELOG for Varbase](https://github.com/Vardot/varbase/blob/10.1.x/CHANGELOG.md)
 
-## [Varbase Gherkin features](https://github.com/Vardot/varbase/blob/10.1.x/tests/features/varbase/README.md)
+## [Varbase Gherkin features](https://git.drupalcode.org/project/varbase_project/-/tree/10.2.x/tests/features/varbase)
 
 ## [Varbase Developer Guide](https://docs.varbase.vardot.com/v/10.1.x/developers)
 

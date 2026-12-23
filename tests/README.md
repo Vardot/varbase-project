@@ -1,7 +1,7 @@
 # Varbase Automated Testing
 
-[![pipeline status](https://git.drupalcode.org/project/varbase_project/badges/11.0.x/pipeline.svg)](https://git.drupalcode.org/project/varbase_project/-/commits/11.0.x)
-[![coverage report](https://git.drupalcode.org/project/varbase_project/badges/11.0.x/coverage.svg)](https://git.drupalcode.org/project/varbase_project/-/commits/11.0.x)
+[![pipeline status](https://git.drupalcode.org/project/varbase_project/badges/10.2.x/pipeline.svg)](https://git.drupalcode.org/project/varbase_project/-/commits/10.2.x)
+[![coverage report](https://git.drupalcode.org/project/varbase_project/badges/10.2.x/coverage.svg)](https://git.drupalcode.org/project/varbase_project/-/commits/10.2.x)
 [![Latest Release](https://git.drupalcode.org/project/varbase_project/-/badges/release.svg)](https://git.drupalcode.org/project/varbase_project/-/releases)
 
 Automated functional acceptance testing for Varbase using

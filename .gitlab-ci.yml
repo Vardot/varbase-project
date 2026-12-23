@@ -10,9 +10,9 @@
 # users, prepares the site for deterministic testing, and drives the whole site
 # through the browser with varbase-e2e (Playwright + Cucumber-js).
 #
-# Varbase 10.1.x targets Drupal ~11.5; DRUPAL_CORE is pinned to 11.5.0 with
+# Varbase 10.2.x targets Drupal ~12.0; DRUPAL_CORE is pinned to 12.0.1 with
 # IGNORE_PROJECT_DRUPAL_CORE_VERSION so the drupalci variables match the rest of
-# the 10.1.x line.
+# the 10.2.x line.
 #
 # NOTE vs 11.0.x: there are NO `drush recipe ...` apply steps here (no
 # varbase_dev_base / i18n / api / auth / ai / context / safety), and no AI /
@@ -76,11 +76,11 @@ variables:
   # relax ran on an empty web/ dir and drush (via drupal-finder) installed the
   # un-relaxed docroot modules, failing with "module ... is incompatible".
   _WEB_ROOT: "docroot"
-  # Pin Drupal core for the whole 10.1.x line (Drupal ~11.5).
-  DRUPAL_CORE: "11.5.0"
+  # Pin Drupal core for the whole 10.2.x line (Drupal ~12.0).
+  DRUPAL_CORE: "12.0.1"
   IGNORE_PROJECT_DRUPAL_CORE_VERSION: "1"
   # This line works with PHP 8.5 (locks are generated under 8.5); pin the
-  # drupalci job images accordingly (default for core 11.4 is PHP 8.3).
+  # drupalci job images accordingly (Drupal 12 needs PHP 8.5).
   _TARGET_PHP: "8.5"
   COMPOSER_FLAGS: "--no-strict-lock"
   COMPOSER_MEMORY_LIMIT: "-1"
@@ -136,6 +136,9 @@ composer:
   before_script:
     - composer self-update
     - git config --global --add safe.directory '*'
+    # Drupal 12: load the Drupal Lenient plugin before the resolve; a project plugin loads too late.
+    - composer global config --no-interaction allow-plugins.mglaman/composer-drupal-lenient true
+    - composer global require --no-interaction --no-progress --prefer-source mglaman/composer-drupal-lenient:^2.0
   script:
     - composer validate --no-check-all --no-check-publish
     # --prefer-dist pulls dist archives instead of cloning full .git histories,
@@ -438,8 +441,10 @@ stylelint:
     - export SIMPLETEST_DB=mysql://$MYSQL_USER:$MYSQL_PASSWORD@database/$MYSQL_DATABASE
   # Rebuild caches and dump the DB for the next pre-test job in the chain.
   dump_db: &dump_db
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT sql:dump --gzip --result-file=$CI_PROJECT_DIR/varbase-db.sql
+    # Drupal 12: no Drush. The site is on SQLite (core's dr install), so the
+    # database travels with sites/default/files; there is nothing to dump.
+    - php $CI_PROJECT_DIR/bin/dr cache:rebuild
+    - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
   node_playwright: &node_playwright
     - curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
     - apt-get install -y nodejs
@@ -530,7 +535,6 @@ stylelint:
     when: on_success
     expire_in: 1 day
     paths:
-      - varbase-db.sql.gz
       - $_WEB_ROOT/sites/default/settings.php
       - $_WEB_ROOT/sites/default/files
     # Keep any screenshots/videos from the init feature run for debugging.
@@ -712,8 +716,8 @@ stylelint:
     - !reference [.fragments, prepare_runtime_only]
     - !reference [.fragments, web_db]
     # = Restore the installed+seeded site =
-    - gunzip -c $CI_PROJECT_DIR/varbase-db.sql.gz | $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT sql:cli
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - php $CI_PROJECT_DIR/bin/dr cache:rebuild
+    - chown -R www-data:www-data $CI_PROJECT_DIR/$_WEB_ROOT/sites
   script:
     - !reference [.fragments, run_features]
   allow_failure: false
