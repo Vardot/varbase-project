@@ -74,7 +74,7 @@ drc config:set system.site page.403 '' -y
 #   Arabic language, so the i18n functional scenarios have Arabic available
 #   and the browser 02-add-arabic add is superseded (avoids the varbase-e2e
 #   strict-label issue on the Drupal 11.4 Add-language form).
-drc pm:install language content_translation -y || true
+drc pm:install language content_translation -y
 drc php:eval '
   use Drupal\Core\Language\LanguageInterface;
   use Drupal\language\Entity\ConfigurableLanguage;
@@ -105,7 +105,7 @@ drc php:eval '
 #   "حفظ كـ") are missing. Enable content translation for the bundles the
 #   scenario translates, grant the roles the translate permissions, and
 #   import the Varbase profile's shipped ar.po interface translations.
-drc pm:install locale content_translation -y || true
+drc pm:install locale content_translation -y
 drc php:eval '
   $ctm = \Drupal::service("content_translation.manager");
   foreach (["page", "varbase_blog", "landing_page_lb"] as $bundle) {
@@ -295,7 +295,7 @@ drc config:set reroute_email.settings message 1 -y
 #   already exist and now creates the previously-skipped media types),
 #   re-grant the media permissions their recipes grant, and hard-verify the
 #   two media types actually exist so a regression fails the gate loudly.
-drc pm:install -y crop || true
+drc pm:install -y crop
 drc cache:rebuild
 drc php:eval '
   $installer = \Drupal::service("config.installer");
