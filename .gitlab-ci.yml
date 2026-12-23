@@ -59,11 +59,11 @@ stages:
   - "bin/**/*"
 
 variables:
-  # Drupal 11.5.0 released 2026-12-11; pinned templates ref $CORE_STABLE is older.
-  DRUPAL_CORE: "11.5.0"
+  # Drupal 12.0.0 released 2026-12-11; pinned templates ref $CORE_STABLE is older.
+  DRUPAL_CORE: "12.0.0"
   IGNORE_PROJECT_DRUPAL_CORE_VERSION: "1"
   # This line works with PHP 8.5 (locks are generated under 8.5); pin the
-  # drupalci job images accordingly (default for core 11.4 is PHP 8.3).
+  # drupalci job images accordingly (Drupal 12 needs PHP 8.5).
   _TARGET_PHP: "8.5"
   COMPOSER_FLAGS: "--no-strict-lock"
   COMPOSER_MEMORY_LIMIT: "-1"
@@ -121,11 +121,14 @@ composer:
     # Cached Composer VCS clones are owned by a different uid across runs;
     # trust them so git does not reject with "detected dubious ownership".
     - git config --global --add safe.directory '*'
+    # Drupal 12: load the Drupal Lenient plugin before the resolve; a project plugin loads too late.
+    - composer global config --no-interaction allow-plugins.mglaman/composer-drupal-lenient true
+    - composer global require --no-interaction --no-progress --prefer-source mglaman/composer-drupal-lenient:^2.0
   script:
     - composer validate --no-check-all --no-check-publish
     # The Events, News and Podcasts recipes are not part of Varbase itself; the
     # testing site template (tests/recipes/varbase_testing_site) installs them.
-    - composer require --no-update "drupal/varbase_events_base:~1.0.0" "drupal/varbase_news_base:~1.0.0" "drupal/varbase_podcasts_base:~2.0.0"
+    - composer require --no-update "drupal/varbase_events_base:1.1.x-dev" "drupal/varbase_news_base:1.1.x-dev" "drupal/varbase_podcasts_base:2.1.x-dev"
     # --prefer-dist pulls dist archives instead of cloning full .git histories.
     # Dev packages (drupal/varbase, drupal/webshare, …) cloned as source carry
     # large .git histories that blow the build artifact past the GitLab
@@ -135,7 +138,23 @@ composer:
     # --ignore-platform-req=ext-pgsql: drupal/ai_provider_amazeeio >=1.3.2
     # requires ext-pgsql, which the drupalci PHP job image does not ship;
     # the runtime/web images do. Composer-level ignore only - no code impact.
+    # CI only, temporary: Recipe Installer Kit 1.0.4 requires Drush ^13, which does
+    # not install on Drupal 12; resolve it from upstream MR !26 (#3574343) until
+    # that is merged and released.
+    - composer config repositories.recipe-installer-kit-mr26 vcs https://git.drupalcode.org/issue/recipe_installer_kit-3574343.git
+    - composer require --no-update "drupal/recipe_installer_kit:dev-3574343-allow-drush-15-for#45cdcf07b1b6bdd2aeebc19ec7e17b48498dbc70 as 1.0.4"
+    # CI only, temporary: Webshare 2.0.3 lists the options of its Choice
+    # constraints, which Drupal 12 rejects ("$options must be an associative
+    # array or NULL") when a Share block is saved; resolve it from MR !21
+    # (#3591919) until that is merged and released.
+    - composer config repositories.webshare-mr21 vcs https://git.drupalcode.org/issue/webshare-3591919.git
+    - composer require --no-update "drupal/webshare:dev-3591919-fix-choice-constraints-in#18af501750b0aa48ef7703195611c4371b47e348 as 2.0.3"
     - composer update --with-all-dependencies --no-interaction --no-progress --optimize-autoloader --prefer-dist --ignore-platform-req=ext-pgsql
+    # The cache keeps the packages as an earlier run patched them, and
+    # composer-patches 2 only patches a package when it installs it: a patch
+    # added or removed since then would be missed.
+    - composer patches-relock --no-interaction
+    - composer patches-repatch --no-interaction
   # A full Varbase build (web/ + vendor/) exceeds the GitLab artifact-size
   # limit (413 Request Entity Too Large), so do NOT pass the build downstream.
   # Publish only the resolved lock file; jobs that need the codebase run their
@@ -477,8 +496,8 @@ stylelint:
     - export SIMPLETEST_DB=mysql://$MYSQL_USER:$MYSQL_PASSWORD@database/$MYSQL_DATABASE
   # Rebuild caches and dump the DB for the next pre-test job in the chain.
   dump_db: &dump_db
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT sql:dump --gzip --result-file=$CI_PROJECT_DIR/varbase-db.sql
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
+    - MYSQL_PWD=$MYSQL_PASSWORD mysqldump --no-tablespaces --single-transaction -h database -u $MYSQL_USER $MYSQL_DATABASE | gzip > $CI_PROJECT_DIR/varbase-db.sql.gz
   node_playwright: &node_playwright
     - curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
     - apt-get install -y nodejs
@@ -568,17 +587,24 @@ stylelint:
     # Podcasts. Those three are applied during the install: applied to an
     # installed site they stop on config validation errors.
     - cp -r $CI_PROJECT_DIR/tests/recipes/varbase_testing_site $CI_PROJECT_DIR/recipes/
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT site:install varbase
+    # Drupal 12 has no Drush, and core's `dr install` is SQLite only and
+    # passes no installer form values. tests/scripts/dr-install.php calls the
+    # same core API, install_drupal(), with the Varbase profile, the MySQL
+    # service and the site template form value, as `drush site:install` did.
+    # dr builds its request from the globals: without a host, file URLs in the
+    # content a recipe imports come out as "http://:/..." and fail validation.
+    - export HTTP_HOST=default
+    - php $CI_PROJECT_DIR/tests/scripts/dr-install.php varbase
         --db-url=$SIMPLETEST_DB
         --account-name=webmaster --account-pass=dD.123123ddd --account-mail=webmaster@vardot.com
-        --site-name="Varbase Test" --locale=en -y
+        --site-name="Varbase Test" --langcode=en
         installer_site_template_form.add_ons=varbase_testing_site
     # = Test content for the events, news, podcasts and search scenarios =
     # Seeded before the AI recipes: AI Taxonomy Tagging adds a status field to
     # Utility pages that a node created outside the form fails to validate.
     - |
       for r in varbase_events_base_test_content varbase_news_base_test_content varbase_podcasts_base_test_content varbase_search_base_test_content; do
-        $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+        $CI_PROJECT_DIR/bin/dr cache:rebuild
         $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/tests/recipes/$r || exit 1
       done
     # = Top-level base + AI recipes (sub-recipes apply transitively) =
@@ -589,41 +615,41 @@ stylelint:
     # wrapper that sets the autoloader for the split web/ docroot. A cache
     # rebuild BEFORE each apply is required so a recipe sees the modules/hooks
     # the previous one enabled (else "Class ... does not exist" fatals).
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
     - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_dev_base
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
     - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_i18n_base
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
     - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_api_base
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
     - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_auth_base
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable social_auth_facebook social_auth_linkedin -y
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::service("module_installer")->install(array_merge(...array_map(fn($a) => explode(",", $a), array_slice($argv, 2))));' social_auth_facebook social_auth_linkedin
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
     - if [ -n "$AMAZEE_UNREACHABLE" ]; then echo "127.0.0.1 api.amazee.ai" >> /etc/hosts; fi
     # The AI recipes stop when amazee.ai is unavailable: noted here, settled after ai-provider.sh.
     - AI_RECIPES_STOPPED=""
     - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_ai_base || AI_RECIPES_STOPPED="$AI_RECIPES_STOPPED varbase_ai_base"
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
     - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_ai_context || AI_RECIPES_STOPPED="$AI_RECIPES_STOPPED varbase_ai_context"
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
     - $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/varbase_ai_safety || AI_RECIPES_STOPPED="$AI_RECIPES_STOPPED varbase_ai_safety"
     # The AI safety/taxonomy sub-recipes abort on config actions that need a live
     # AI provider (API key / default chat model), which is unavailable in CI, so
     # their observability/logging/automators modules never get enabled. Enable
     # them explicitly so their admin pages exist (config actions are optional).
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:enable ai_logging ai_observability ai_automators -y
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::service("module_installer")->install(array_merge(...array_map(fn($a) => explode(",", $a), array_slice($argv, 2))));' ai_logging ai_observability ai_automators
     # The AI recipes Varbase ships but does not apply by default, so their
     # scenarios in 14-ai run. None of them needs a provider key to apply.
     # AI Search Base and AI Answers stay out: they need a vector database.
     - |
       for r in varbase_ai_readable_base varbase_ai_seo varbase_ai_chatbot_base varbase_ai_content_operations_base varbase_ai_figma_base; do
-        $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+        $CI_PROJECT_DIR/bin/dr cache:rebuild
         $CI_PROJECT_DIR/bin/dr recipe $CI_PROJECT_DIR/recipes/$r || exit 1
       done
     # amazee.ai through Drupal CMS AI, or the Echo test provider when amazee.ai
     # cannot be reached (see tests/README.md, "AI provider").
-    - export DRUSH="$CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT" DR="$CI_PROJECT_DIR/bin/dr"
+    - export DEVAL="php $CI_PROJECT_DIR/tests/scripts/dr-eval.php" DR="$CI_PROJECT_DIR/bin/dr"
     - export DRUPAL_CMS_AI="$CI_PROJECT_DIR/recipes/drupal_cms_ai" SETTINGS_PHP="$CI_PROJECT_DIR/$_WEB_ROOT/sites/default/settings.php"
     - export AI_RECIPES="$CI_PROJECT_DIR/recipes/varbase_ai_base $CI_PROJECT_DIR/recipes/varbase_ai_context $CI_PROJECT_DIR/recipes/varbase_ai_safety"
     - . "$CI_PROJECT_DIR/tests/scripts/ai-provider.sh"
@@ -631,7 +657,7 @@ stylelint:
     - |
       if [ "$AI_PROVIDER" != "echoai" ]; then
         for r in $AI_RECIPES_STOPPED; do
-          $DRUSH cache:rebuild
+          $DR cache:rebuild
           $DR recipe $CI_PROJECT_DIR/recipes/$r || exit 1
         done
       fi
@@ -642,25 +668,25 @@ stylelint:
     # page exceed the browser's navigation timeout. Strip the AI button/plugin
     # from every editor (the ai_ckeditor module stays enabled) so the format
     # config page loads; the AI feature itself needs a provider to be useful.
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT php:eval 'foreach(\Drupal::entityTypeManager()->getStorage("editor")->loadMultiple() as $e){$s=$e->getSettings();$c=false;if(!empty($s["toolbar"]["items"])&&is_array($s["toolbar"]["items"])){$n=array_values(array_filter($s["toolbar"]["items"],function($i){return stripos((string)$i,"ai_ckeditor")===false&&stripos((string)$i,"aickeditor")===false;}));if($n!==$s["toolbar"]["items"]){$s["toolbar"]["items"]=$n;$c=true;}}if(!empty($s["plugins"])&&is_array($s["plugins"])){foreach(array_keys($s["plugins"]) as $k){if(stripos($k,"ai_ckeditor")!==false){unset($s["plugins"][$k]);$c=true;}}}if($c){$e->setSettings($s);$e->save();}}' || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild || true
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php 'foreach(\Drupal::entityTypeManager()->getStorage("editor")->loadMultiple() as $e){$s=$e->getSettings();$c=false;if(!empty($s["toolbar"]["items"])&&is_array($s["toolbar"]["items"])){$n=array_values(array_filter($s["toolbar"]["items"],function($i){return stripos((string)$i,"ai_ckeditor")===false&&stripos((string)$i,"aickeditor")===false;}));if($n!==$s["toolbar"]["items"]){$s["toolbar"]["items"]=$n;$c=true;}}if(!empty($s["plugins"])&&is_array($s["plugins"])){foreach(array_keys($s["plugins"]) as $k){if(stripos($k,"ai_ckeditor")!==false){unset($s["plugins"][$k]);$c=true;}}}if($c){$e->setSettings($s);$e->save();}}' || true
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild || true
     # = Seed the per-role testing users (registry mirrors cucumber.js users) =
     - cd $CI_PROJECT_DIR/recipes/varbase_starter/scripts && bash add-testing-users.sh && cd $CI_PROJECT_DIR
     # = Prepare Varbase site for deterministic testing =
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT pm:uninstall antibot -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set user.flood ip_limit 1000000 -y
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set user.flood user_limit 1000000 -y
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set honeypot.settings time_limit 0 -y || true
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT php:eval '$b=\Drupal::entityTypeManager()->getStorage("block")->load("ai_chatbot"); if($b){$b->disable()->save();}' || true
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::service("module_installer")->uninstall(array_slice($argv, 2));' antibot || true
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::configFactory()->getEditable($argv[2])->set($argv[3], json_decode($argv[4]) ?? $argv[4])->save();' user.flood ip_limit 1000000
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::configFactory()->getEditable($argv[2])->set($argv[3], json_decode($argv[4]) ?? $argv[4])->save();' user.flood user_limit 1000000
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::configFactory()->getEditable($argv[2])->set($argv[3], json_decode($argv[4]) ?? $argv[4])->save();' honeypot.settings time_limit 0 || true
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '$b=\Drupal::entityTypeManager()->getStorage("block")->load("ai_chatbot"); if($b){$b->disable()->save();}' || true
     # Keep CSS/JS aggregation ON: heavy admin pages (e.g. the CKEditor 5 + AI
     # CKEditor text-format config at /admin/config/content/formats/manage/full_html)
     # emit ~90 individual script tags with aggregation off, which exceeds the
     # test browser's 30s domcontentloaded budget in CI. Aggregated (~9 files)
     # they load fast and match production.
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set system.performance css.preprocess 1 -y
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set system.performance js.preprocess 1 -y
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT config:set system.logging error_level all -y
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT search-api:index content
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::configFactory()->getEditable($argv[2])->set($argv[3], json_decode($argv[4]) ?? $argv[4])->save();' system.performance css.preprocess 1
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::configFactory()->getEditable($argv[2])->set($argv[3], json_decode($argv[4]) ?? $argv[4])->save();' system.performance js.preprocess 1
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php '\Drupal::configFactory()->getEditable($argv[2])->set($argv[3], json_decode($argv[4]) ?? $argv[4])->save();' system.logging error_level all
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php 'foreach (\Drupal\search_api\Entity\Index::loadMultiple(array_filter([$argv[2] ?? NULL])?:NULL) as $i) { print $i->id() . " = " . $i->indexItems() . " items indexed\n"; }' content
     - !reference [.fragments, dump_db]
   allow_failure: false
 
@@ -887,13 +913,16 @@ stylelint:
     # DB dump is restored (1s) and the suite runs.
     - !reference [.fragments, prepare_runtime_only]
     - !reference [.fragments, web_db]
-    - gunzip -c $CI_PROJECT_DIR/varbase-db.sql.gz | $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT sql:cli
-    - $CI_PROJECT_DIR/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT cache:rebuild
+    - gunzip -c $CI_PROJECT_DIR/varbase-db.sql.gz | MYSQL_PWD=$MYSQL_PASSWORD mysql -h database -u $MYSQL_USER $MYSQL_DATABASE
+    - $CI_PROJECT_DIR/bin/dr cache:rebuild
   script:
     # Run only this folder (FEATURES) -> its own JSON (CUCUMBER_JSON). Report
     # generation is the separate create-reports job; disable varbase-e2e's auto
     # HTML hook so it does not build a report from process.on('exit').
     - VARBASE_E2E_REPORT_DISABLE=1 ./node_modules/.bin/cucumber-js --config cucumber.js --tags "not @wip"
+  after_script:
+    # The site log of the run: the PHP errors behind a failed step.
+    - php $CI_PROJECT_DIR/tests/scripts/dr-eval.php $CI_PROJECT_DIR/tests/scripts/site-log.php || true
   allow_failure: false
 
 # = Create reports - own job =
