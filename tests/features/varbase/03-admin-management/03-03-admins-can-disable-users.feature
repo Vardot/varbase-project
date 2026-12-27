@@ -43,6 +43,23 @@ Feature: User Management - Standard User Management - Admins can disable users
       And wait
      Then I should see "1 error has been found"
   @local @development @staging @production
+  Scenario: Check if the site admin can activate the blocked user account Normal user again
+    Given I am a logged in user with the "Site admin" user
+     When I go to "/admin/people"
+      And wait
+     Then I should see "People"
+     When I fill in "Normal user" for "Name or email contains"
+      And I press "Filter"
+      And I wait 3 seconds
+     Then I should see "Normal user"
+     When I click "Edit" in the "Normal user" row
+      And wait
+     Then I should see "Normal user"
+     When I select radio button "Active"
+      And I press the "Save" button
+      And wait
+     Then I should see "The changes have been saved."
+  @local @development @staging @production
   Scenario: Check flood control default settings
     Given I am a logged in user with the "webmaster" user
      When I go to "/admin/config/people/flood-control"
