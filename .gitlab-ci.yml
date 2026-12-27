@@ -85,27 +85,35 @@ variables:
   # Composer-installed web/libraries and installed files) and the ms-playwright
   # browsers. The 15 parallel test jobs pull this (see .test_cache) so they skip
   # composer/yarn/playwright entirely and only restore the DB dump (1s).
-  key: "varbase-build-$CI_COMMIT_REF_SLUG"
-  paths:
-    - .cache/composer
-    - .cache/yarn
-    - .cache/ms-playwright
-    - vendor
-    - node_modules
-    - web
-    - bin
+  # Downloads are reused across pipelines of the branch.
+  - key: "varbase-downloads-$CI_COMMIT_REF_SLUG"
+    paths:
+      - .cache/composer
+      - .cache/yarn
+      - .cache/ms-playwright
+  # The built tree is shared only inside one pipeline: Composer cannot reliably
+  # update a tree that an earlier pipeline built and patched.
+  - key: "varbase-build-$CI_PIPELINE_ID"
+    paths:
+      - vendor
+      - node_modules
+      - web
+      - bin
 
 .test_cache: &test_cache
-  key: "varbase-build-$CI_COMMIT_REF_SLUG"
-  policy: pull
-  paths:
-    - .cache/composer
-    - .cache/yarn
-    - .cache/ms-playwright
-    - vendor
-    - node_modules
-    - web
-    - bin
+  - key: "varbase-downloads-$CI_COMMIT_REF_SLUG"
+    policy: pull
+    paths:
+      - .cache/composer
+      - .cache/yarn
+      - .cache/ms-playwright
+  - key: "varbase-build-$CI_PIPELINE_ID"
+    policy: pull
+    paths:
+      - vendor
+      - node_modules
+      - web
+      - bin
 
 # Override composer job to build straight from this project's composer.json.
 #
