@@ -35,7 +35,7 @@ Feature: Frontend Pages - Homepage
       And wait
      Then I should see "Built To Empower Organizations"
       And I should see "AI Integration"
-      And I should see "Mobile Responsiveness"
+      And I should see "A mobile-first, responsive theme"
       And I should see "Multilingual"
 
   @check @local @development @staging @production
